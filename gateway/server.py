@@ -19,6 +19,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 
 from .policy import choose_waiting, output_budget, check_context, parse_metrics, is_idle
+from .telemetry import GpuSampler
 
 
 @dataclass
@@ -190,7 +191,7 @@ def create_app(backend, gateway_key, backend_key, *, capacity=4, max_body=8*1024
                queue_timeout=300, transport=None, policy="fifo", affinity_window=3,
                max_overtakes=1, affinity_max_wait=15, session_limit=0,
                preflight=False, max_context=196608, lookahead=8,
-               idle_timeout=0):
+               idle_timeout=0, gpu_telemetry=False):
     parsed = urlsplit(backend)
     if (parsed.scheme != "http" or parsed.hostname not in ("127.0.0.1", "::1")
             or parsed.path not in ("", "/") or parsed.query or parsed.fragment
@@ -213,6 +214,7 @@ def create_app(backend, gateway_key, backend_key, *, capacity=4, max_body=8*1024
 
     app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.board = board
+    gpu_sampler = GpuSampler() if gpu_telemetry else None
 
     def auth(request):
         if not hmac.compare_digest(request.headers.get("authorization", "").encode(),
@@ -256,6 +258,13 @@ def create_app(backend, gateway_key, backend_key, *, capacity=4, max_body=8*1024
             return {"metrics": parse_metrics(response.text)}
         except (httpx.HTTPError, ValueError):
             raise HTTPException(503, "engine metrics unavailable") from None
+
+    @app.get("/admin/gpu")
+    async def gpu(request: Request):
+        auth(request)
+        if gpu_sampler is None:
+            return {"available": False, "reason": "GPU telemetry disabled", "gpus": []}
+        return await gpu_sampler.sample()
 
     @app.get("/v1/models")
     async def models(request: Request):
@@ -463,4 +472,5 @@ def from_env():
                       preflight=os.getenv("AMPERE_PREFLIGHT", "0") == "1",
                       max_context=int(os.getenv("AMPERE_MAX_CONTEXT", "196608")),
                       lookahead=int(os.getenv("AMPERE_LOOKAHEAD", "8")),
-                      idle_timeout=float(os.getenv("AMPERE_IDLE_TIMEOUT", "0")))
+                      idle_timeout=float(os.getenv("AMPERE_IDLE_TIMEOUT", "0")),
+                      gpu_telemetry=os.getenv("AMPERE_GPU_TELEMETRY", "0") == "1")
