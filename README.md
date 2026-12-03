@@ -13,6 +13,7 @@ AmpereForge is an experimental inference appliance built on [HyperQwen](https://
 - **Serving:** bounded admission, request deadlines, backpressure and a single-engine queue. vLLM remains the only GPU/KV scheduler.
 - **Control plane:** an optional local gateway and Kanban-style lifecycle board, authenticated queue metadata and engine metrics, queued cancellation. No model requests are persisted by the gateway.
 - **Evidence:** synthetic long-context multimodal/tool-call probes, decode measurements and controlled optimization profiles. Preserve exact model and runtime provenance.
+- **Semantic context:** explicit harness-side checkpoints and recoverable evidence, with full-history versus compacted-history experiments. No transparent rewriting of client requests.
 - **Research:** upstream vLLM migration, session-aware cache retention, memory fitting, quantized attention and speculative verification.
 
 ## Project status
@@ -29,15 +30,16 @@ AmpereForge is an experimental inference appliance built on [HyperQwen](https://
 | Read-only engine capability discovery and offline calibrated memory fitting | Experimental; tests added, calibration pending |
 | Physical GPU calibration and unified acceptance runner | Implemented; physical run pending |
 | Native KV-event activity and CPU-tier transfer evidence | Read-only experimental instrumentation; native validation pending |
+| Forge Context semantic memory | Experimental library: structured tool-event ledger, indexed evidence, selective notes and cost-aware compaction; GPU validation pending |
 | Actual session-cache retention and adaptive memory fitting | Research, not implemented |
 | vLLM 0.34 migration | Patch inventory and exact application check prepared; pin unchanged |
 
-## Quickstart (experimental branch)
+## Quickstart
 
 Use a dedicated checkout on Linux with Docker and NVIDIA Container Toolkit. Make sure the RTX 3090 is not running another inference workload. Review the [original HyperQwen README](README.upstream.md) for engine requirements, downloads, model preparation and build details.
 
 ```bash
-git clone -b feat/3090-long-context-agent-bench https://github.com/henrikroschmann/AmpereForge.git
+git clone https://github.com/henrikroschmann/AmpereForge.git
 cd AmpereForge
 cp profiles/3090-agent-vision-queue.env.example .env
 make keygen
@@ -64,6 +66,7 @@ Record the server revision and image digest; the upstream compose may pull a pre
 | [Forge Engine](docs/ampereforge-engine.md) | Capability discovery and calibrated memory fitting |
 | [GPU acceptance](docs/ampereforge-gpu-acceptance.md) | Single-card smoke/full suite and telemetry capture |
 | [Native cache hooks](docs/ampereforge-cache-hooks.md) | Cache events and host-tier experiment |
+| [Forge Context](docs/forge-context.md) | Explicit semantic checkpoints, evidence retrieval and compaction benchmark |
 
 ## Design principles
 
