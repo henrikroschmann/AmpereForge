@@ -24,3 +24,31 @@ The check creates a disposable detached worktree, invokes the existing exact-con
 6. Only then change the default pin or recommend a new profile.
 
 No migration check or GPU build has run in this environment. No patch was removed or declared redundant.
+
+## Target-source review (v0.34.0)
+
+Inspected the actual target tag, not only release notes. The migration remains unbuilt; no patch is retired by this review.
+
+| Source at v0.34.0 | Finding | Implication |
+| --- | --- | --- |
+| [scheduler configuration](https://github.com/vllm-project/vllm/blob/v0.34.0/vllm/config/scheduler.py#L223-L243) | cache_aware_admission_window defaults to 0; prefix-cached requests within a bounded FCFS window can be admitted ahead of cold ones. Requires prefix caching and fcfs. Threshold defaults to 0.5 occupancy. | Prefer native exact cache-hit admission to guessing from session IDs, if validated. Start at window 0, compare 2 or 3 with identical traces. Native fairness differs from our gateway's age/overtake policy. |
+| [GPU worker memory profile](https://github.com/vllm-project/vllm/blob/v0.34.0/vllm/v1/worker/gpu_worker.py#L673-L783) | Manual kv_cache_memory_bytes still bypasses ordinary profiling; non-pinned path has scoped allocator split limit and new model-runner configuration context. | Do not assume manual pinned pool benefits from automatic sizing. Rebase memory-profile-after-warmup and pinned-kv-empty-cache against actual semantics. |
+| [GPU worker VMM/extend](https://github.com/vllm-project/vllm/blob/v0.34.0/vllm/v1/worker/gpu_worker.py#L978-L1025) | Native extensible cache checks VMM availability and can disable itself; final committed cache may trigger adaptive verification profiling again. | Check sm86 driver/VMM, KVarN allocation geometry, connector support and actual enabled state, rather than assuming boot means VMM was used. |
+| [finalize_extensible_kv_cache](https://github.com/vllm-project/vllm/blob/v0.34.0/vllm/v1/core/kv_cache_planning.py#L1864-L1915) | Final block count is constrained by post-warmup measurements. Automatic max_model_len is fitted again to usable pool when original_max_model_len == -1. | Explicit 196608 context remains our acceptance requirement; fail if auto-fit silently delivers less than the target. Adapt seat-budget diagnostics to final geometry. |
+| [legacy gpu_model_runner.py](https://github.com/vllm-project/vllm/tree/v0.34.0/vllm/v1/worker) | The old path no longer resolves at this tag. | Audit affected patches for MRV1 removal; do not mechanically apply old hunks. |
+
+### Scheduler authority experiment
+
+The current gateway defaults to a single active request and native FCFS. In this configuration the native scheduler cannot reorder multiple waiting gateway jobs because they have not arrived at the engine. A future native-window experiment must allow a measured number of in-flight upstream requests (while preserving the engine's active seat limit and bounded queue). Do not turn on both reordering policies at once.
+
+Run independent arms:
+1. Current 0.33 native FCFS / gateway FIFO.
+2. Current 0.33 gateway affinity with one active seat.
+3. Migrated 0.34 native FCFS; gateway FIFO/passthrough admission with bounded in-flight depth.
+4. Migrated 0.34 native cache-aware admission with the same in-flight depth; vary window only.
+
+Arms 3 and 4 need a gateway concurrency change not implemented yet. First test directly against the isolated native engine. Compare actual cache hit tokens, queue wait, p95 completion latency, preemptions, fairness and retrieval quality; do not optimize aggregate throughput at the expense of 175k vision/tool correctness. Do not copy native logic into the gateway or enable it by default before migration validation.
+
+### Memory and host-tier gates
+
+Keep fixed-pool versus native extensible cache as separate experiments. Capture cold/warm startup and runtime with [GPU acceptance](ampereforge-gpu-acceptance.md). Use engine allocator-level reports for non-KV and group geometry. Compare native RAM offload with no-offload control, recording actual transfer counter evidence as described in [native cache hooks](ampereforge-cache-hooks.md). Native event observation is diagnostic only and must be disabled for headline throughput unless its overhead is explicitly measured.

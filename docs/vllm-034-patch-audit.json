@@ -3,7 +3,7 @@
   "source": "HyperQwen vLLM 0.33.0 patch manifest",
   "source_commit": "18e0d22b07c296423867f7cb542d9218e8cd5fb5",
   "target": "v0.34.0",
-  "status": "inventory-only; no patch apply or GPU validation performed",
+  "status": "inventory plus targeted source review; no patch application or GPU validation performed",
   "base_patch_count": 65,
   "kvarn_patch_count": 4,
   "patches": [
@@ -75,9 +75,10 @@
       "file": "patches/hybrid-kv-groups-v2-cudagraph.patch",
       "kind": "fix",
       "lane": "correctness-blocker",
-      "status": "unverified",
+      "status": "target-source-inspected; port/retirement unverified",
       "upstream_reference": "none yet",
-      "reason": "MRV2 hybrid group geometry and separate capture sizes #63406."
+      "reason": "MRV2 hybrid group geometry and separate capture sizes #63406.",
+      "target_source_review": "Target kv_cache_planning.py:1864-1915 updates final cache geometry; MRV1 gpu_model_runner.py path absent. No equivalence established."
     },
     {
       "file": "patches/dflash2-lookup-drafting.patch",
@@ -275,17 +276,19 @@
       "file": "patches/memory-profile-after-warmup.patch",
       "kind": "fix",
       "lane": "native-overlap-review",
-      "status": "unverified",
+      "status": "target-source-inspected; port/retirement unverified",
       "upstream_reference": "none yet",
-      "reason": "Compare native extensible cache and post-warmup allocator sizing; #56492, #67485."
+      "reason": "Compare native extensible cache and post-warmup allocator sizing; #56492, #67485.",
+      "target_source_review": "Target gpu_worker.py:673-783 changes non-pinned profiling contexts and scoped allocator split. Warmup-equivalence not proven."
     },
     {
       "file": "patches/cudagraph-memory-from-allocator.patch",
       "kind": "fix",
       "lane": "native-overlap-review",
-      "status": "unverified",
+      "status": "target-source-inspected; port/retirement unverified",
       "upstream_reference": "none yet",
-      "reason": "Compare new graph capture sizing and allocator measurement; #63406, #64622."
+      "reason": "Compare new graph capture sizing and allocator measurement; #63406, #64622.",
+      "target_source_review": "Target gpu_worker.py:673-783 retains graph estimate path; extensible path uses later measured final capacity. Check actual native graph footprint and explicit pinned pool."
     },
     {
       "file": "patches/bench-probe-errors.patch",
@@ -363,9 +366,10 @@
       "file": "patches/pinned-kv-empty-cache.patch",
       "kind": "fix",
       "lane": "native-overlap-review",
-      "status": "unverified",
+      "status": "target-source-inspected; port/retirement unverified",
       "upstream_reference": "vllm #59893",
-      "reason": "Check pinned and extensible memory paths separately; do not remove until cold/warm boot parity."
+      "reason": "Check pinned and extensible memory paths separately; do not remove until cold/warm boot parity.",
+      "target_source_review": "Target gpu_worker.py:688-711 explicitly bypasses memory profiling for manual cache bytes. Rebase and test pinned cold boot independently."
     },
     {
       "file": "patches/api-root-health.patch",
@@ -395,9 +399,10 @@
       "file": "patches/kv-cache-seat-budget.patch",
       "kind": "feature",
       "lane": "native-overlap-review",
-      "status": "unverified",
+      "status": "target-source-inspected; port/retirement unverified",
       "upstream_reference": "none; vllm #54840 (open) logs a per-group block budget at the same point",
-      "reason": "Adapt estimates to extensible cache; keep logical and transient budgets distinct."
+      "reason": "Adapt estimates to extensible cache; keep logical and transient budgets distinct.",
+      "target_source_review": "Target kv_cache_planning.py:1864-1915 finalizes post-warmup block counts and updates capacity. Seat reporting must use final geometry."
     },
     {
       "file": "patches/gdn-ba-pad-small-m.patch",
@@ -435,9 +440,10 @@
       "file": "patches/async-mamba-kv-sizing.patch",
       "kind": "fix",
       "lane": "correctness-blocker",
-      "status": "unverified",
+      "status": "target-source-inspected; port/retirement unverified",
       "upstream_reference": "none yet",
-      "reason": "Audit hybrid cache geometry with MRV2 and extensible cache; retain exact state accounting."
+      "reason": "Audit hybrid cache geometry with MRV2 and extensible cache; retain exact state accounting.",
+      "target_source_review": "Target kv_cache_planning.py:1864-1915 final block geometry is shrunk after warmup. Hybrid async state sizing still needs exact review."
     },
     {
       "file": "patches/continuous-stream-usage.patch",
