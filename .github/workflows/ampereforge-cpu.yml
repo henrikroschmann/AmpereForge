@@ -4,6 +4,9 @@ on:
   pull_request:
     paths:
       - 'gateway/**'
+      - 'forge_context/**'
+      - 'bench/context_compaction.py'
+      - 'bench/test_context_compaction.py'
       - 'bench/agent_context_ladder.py'
       - 'bench/test_agent_context_ladder.py'
       - 'bench/cache_policy_replay.py'
@@ -22,8 +25,12 @@ on:
     branches:
       - main
       - feat/3090-long-context-agent-bench
+      - feat/forge-context
     paths:
       - 'gateway/**'
+      - 'forge_context/**'
+      - 'bench/context_compaction.py'
+      - 'bench/test_context_compaction.py'
       - 'bench/agent_context_ladder.py'
       - 'bench/test_agent_context_ladder.py'
       - 'bench/cache_policy_replay.py'
@@ -69,5 +76,9 @@ jobs:
         run: python -m unittest discover -s bench -p test_gpu_acceptance.py -v
       - name: Check cache activity and offload evidence
         run: python -m unittest discover -s bench -p test_cache_observation.py -v
+      - name: Check Forge Context memory and protocol
+        run: python -m unittest forge_context.test_context -v
+      - name: Check compaction benchmark syntax
+        run: python -m py_compile bench/context_compaction.py
       - name: Check migration script syntax
         run: bash -n scripts/check-vllm-migration.sh
