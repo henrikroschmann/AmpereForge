@@ -1,0 +1,49 @@
+name: AmpereForge CPU checks
+
+on:
+  pull_request:
+    paths:
+      - 'gateway/**'
+      - 'bench/agent_context_ladder.py'
+      - 'bench/test_agent_context_ladder.py'
+      - 'bench/cache_policy_replay.py'
+      - 'bench/test_cache_policy_replay.py'
+      - '.github/workflows/ampereforge-cpu.yml'
+  push:
+    branches:
+      - main
+      - feat/3090-long-context-agent-bench
+    paths:
+      - 'gateway/**'
+      - 'bench/agent_context_ladder.py'
+      - 'bench/test_agent_context_ladder.py'
+      - 'bench/cache_policy_replay.py'
+      - 'bench/test_cache_policy_replay.py'
+      - '.github/workflows/ampereforge-cpu.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cpu-checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        python: ['3.11', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install gateway dependencies
+        run: python -m pip install -r gateway/requirements.txt
+      - name: Check gateway and mock backend integration
+        run: python -m unittest discover -s gateway -p 'test_*.py' -v
+      - name: Check long-context benchmark
+        run: python -m unittest discover -s bench -p test_agent_context_ladder.py -v
+      - name: Check offline memory policy
+        run: python -m unittest discover -s bench -p test_cache_policy_replay.py -v
+      - name: Check migration script syntax
+        run: bash -n scripts/check-vllm-migration.sh
