@@ -52,6 +52,7 @@ Record the server revision and image digest; the upstream compose may pull a pre
 | [Serving control plane](docs/3090-serving-control-plane.md) | Native scheduler and optimization backlog |
 | [Gateway guide](docs/ampereforge-gateway.md) | Optional request board and admission policies |
 | [vLLM migration audit](docs/vllm-034-migration.md) | Ordered patch audit and migration gates |
+| [Session reuse](docs/ampereforge-session-reuse.md) | Measure warm return and interference on the physical card |
 
 ## Design principles
 
