@@ -1,0 +1,563 @@
+{
+  "schema": 1,
+  "source": "HyperQwen vLLM 0.33.0 patch manifest",
+  "source_commit": "18e0d22b07c296423867f7cb542d9218e8cd5fb5",
+  "target": "v0.34.0",
+  "status": "inventory-only; no patch apply or GPU validation performed",
+  "base_patch_count": 65,
+  "kvarn_patch_count": 4,
+  "patches": [
+    {
+      "file": "patches/qwen3_5-embed-quant.patch",
+      "kind": "fix",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "none yet",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/marlin-int8-layer-select.patch",
+      "kind": "local",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "none",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/marlin-int8-negative-scales.patch",
+      "kind": "fix",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "none yet",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/qwen3_5-mtp-draft-vocab.patch",
+      "kind": "feature",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "none",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/vllm-pr50021-gdn-spec-bounds.patch",
+      "kind": "backport",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "vllm #50021 (open)",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/sampler-small-topk-fast-softmax.patch",
+      "kind": "feature",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "none",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/spec-decode-attn.patch",
+      "kind": "feature",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "none",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/speed-knobs-envs.patch",
+      "kind": "local",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "none",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/hybrid-kv-groups-v2-cudagraph.patch",
+      "kind": "fix",
+      "lane": "correctness-blocker",
+      "status": "unverified",
+      "upstream_reference": "none yet",
+      "reason": "MRV2 hybrid group geometry and separate capture sizes #63406."
+    },
+    {
+      "file": "patches/dflash2-lookup-drafting.patch",
+      "kind": "feature",
+      "lane": "native-overlap-review",
+      "status": "unverified",
+      "upstream_reference": "none",
+      "reason": "Compare suffix decoding #60339, not an automatic equivalent."
+    },
+    {
+      "file": "patches/hybrid-sw-block-promote.patch",
+      "kind": "fix",
+      "lane": "correctness-blocker",
+      "status": "unverified",
+      "upstream_reference": "none yet (upstream pads)",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/spec-decode-int8-kv.patch",
+      "kind": "feature",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "none",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/vision-tower-cpu-offload.patch",
+      "kind": "local",
+      "lane": "correctness-blocker",
+      "status": "unverified",
+      "upstream_reference": "none",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/int4-kv-per-token-head.patch",
+      "kind": "feature",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "none",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/marlin-repack-staged-sm80.patch",
+      "kind": "local",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "none",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/offload-dflash-eagle-groups.patch",
+      "kind": "fix",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "none yet",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/dflash2-ngram-chains.patch",
+      "kind": "feature",
+      "lane": "native-overlap-review",
+      "status": "unverified",
+      "upstream_reference": "none",
+      "reason": "Compare suffix decoding #60339 and adaptive verification #65175/#63421."
+    },
+    {
+      "file": "patches/offload-wsl2-devptr.patch",
+      "kind": "local",
+      "lane": "defer-non-target",
+      "status": "unverified",
+      "upstream_reference": "none",
+      "reason": "Not a first-pass sm86 priority; do not remove from upstream compatibility without review."
+    },
+    {
+      "file": "patches/spec-decode-int4-kv-mq3d.patch",
+      "kind": "feature",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "none",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/dflash2-prewarm.patch",
+      "kind": "fix",
+      "lane": "native-overlap-review",
+      "status": "unverified",
+      "upstream_reference": "none yet",
+      "reason": "Check native sampler/graph warmup and draft graph capture #60989/#62560."
+    },
+    {
+      "file": "patches/marlin-tune-table.patch",
+      "kind": "local",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "none",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/prefill-attn-int8.patch",
+      "kind": "feature",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "none",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/spec-sampler-prewarm.patch",
+      "kind": "fix",
+      "lane": "native-overlap-review",
+      "status": "unverified",
+      "upstream_reference": "none yet",
+      "reason": "Check native post-graph sampler warmup #62560."
+    },
+    {
+      "file": "patches/mamba-align-checkpoint-order.patch",
+      "kind": "fix",
+      "lane": "correctness-blocker",
+      "status": "unverified",
+      "upstream_reference": "vllm #45238 (not merged)",
+      "reason": "Check ReplaySSM and hybrid checkpoint lifetime; #65033 does not establish equivalence."
+    },
+    {
+      "file": "patches/spec-decode-scratch-token-units.patch",
+      "kind": "own",
+      "lane": "correctness-blocker",
+      "status": "unverified",
+      "upstream_reference": "none",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/mamba-chunked-prefill-align.patch",
+      "kind": "fix",
+      "lane": "correctness-blocker",
+      "status": "unverified",
+      "upstream_reference": "none yet",
+      "reason": "Reproduce chunked prefill/state corruption before considering retirement."
+    },
+    {
+      "file": "patches/spec-decode-scratch-within-budget.patch",
+      "kind": "own",
+      "lane": "correctness-blocker",
+      "status": "unverified",
+      "upstream_reference": "none",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/dflash2-z-adaptive-emitted.patch",
+      "kind": "fix",
+      "lane": "native-overlap-review",
+      "status": "unverified",
+      "upstream_reference": "none yet",
+      "reason": "Recheck adaptive verification accounting and exact accepted-token semantics."
+    },
+    {
+      "file": "patches/dspark-draft-quant-config.patch",
+      "kind": "fix",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "none yet",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/engine-completion-log.patch",
+      "kind": "feature",
+      "lane": "native-overlap-review",
+      "status": "unverified",
+      "upstream_reference": "upstream PR (syv-ai #94/#110)",
+      "reason": "Compare new scheduling loop #65466/#65773; preserve stall evidence."
+    },
+    {
+      "file": "patches/engine-stall-sentinel.patch",
+      "kind": "feature",
+      "lane": "native-overlap-review",
+      "status": "unverified",
+      "upstream_reference": "upstream PR (syv-ai #94/#110)",
+      "reason": "Reevaluate monitoring on MRV2; no evidence this is replaced."
+    },
+    {
+      "file": "patches/triton-spec-attn-fp8-kv.patch",
+      "kind": "feature",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "none",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/topk-honour-flashinfer-sampler-switch.patch",
+      "kind": "fix",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "none yet (syv-ai #106 B1)",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/memory-profile-after-warmup.patch",
+      "kind": "fix",
+      "lane": "native-overlap-review",
+      "status": "unverified",
+      "upstream_reference": "none yet",
+      "reason": "Compare native extensible cache and post-warmup allocator sizing; #56492, #67485."
+    },
+    {
+      "file": "patches/cudagraph-memory-from-allocator.patch",
+      "kind": "fix",
+      "lane": "native-overlap-review",
+      "status": "unverified",
+      "upstream_reference": "none yet",
+      "reason": "Compare new graph capture sizing and allocator measurement; #63406, #64622."
+    },
+    {
+      "file": "patches/bench-probe-errors.patch",
+      "kind": "fix",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "vllm #59888",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/serve-model-path-match.patch",
+      "kind": "fix",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "vllm #59890",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/tokenize-v1-route.patch",
+      "kind": "feature",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "none (vllm #59891 was closed: upstream keeps `/v1` for the official OpenAI endpoints)",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/marlin-int8-asym-zp.patch",
+      "kind": "fix",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "none yet",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/compile-key-runtime-knobs.patch",
+      "kind": "fix",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "none",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/auth-deny-default.patch",
+      "kind": "fix",
+      "lane": "correctness-blocker",
+      "status": "unverified",
+      "upstream_reference": "vllm #59892",
+      "reason": "Security gate: verify every new renderer and token endpoint requires authentication."
+    },
+    {
+      "file": "patches/spec-attn-smem-fit.patch",
+      "kind": "fix",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "none",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/bench-sse-keepalive.patch",
+      "kind": "fix",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "none yet",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/sampler-warmup-cuda.patch",
+      "kind": "backport",
+      "lane": "native-overlap-review",
+      "status": "unverified",
+      "upstream_reference": "vllm #58092 (merged after 0.30.0)",
+      "reason": "Check #62560 and CUDA non-spec and spec warmup behavior."
+    },
+    {
+      "file": "patches/pinned-kv-empty-cache.patch",
+      "kind": "fix",
+      "lane": "native-overlap-review",
+      "status": "unverified",
+      "upstream_reference": "vllm #59893",
+      "reason": "Check pinned and extensible memory paths separately; do not remove until cold/warm boot parity."
+    },
+    {
+      "file": "patches/api-root-health.patch",
+      "kind": "feature",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "none yet",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/qwen3_5-embed-uva.patch",
+      "kind": "feature",
+      "lane": "native-overlap-review",
+      "status": "unverified",
+      "upstream_reference": "none",
+      "reason": "Retain as candidate, validate staged UVA native #63633 is not embedding equivalence."
+    },
+    {
+      "file": "patches/vllm-pr40371-prompt-progress.patch",
+      "kind": "feature",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "vllm #40371 (open)",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/kv-cache-seat-budget.patch",
+      "kind": "feature",
+      "lane": "native-overlap-review",
+      "status": "unverified",
+      "upstream_reference": "none; vllm #54840 (open) logs a per-group block budget at the same point",
+      "reason": "Adapt estimates to extensible cache; keep logical and transient budgets distinct."
+    },
+    {
+      "file": "patches/gdn-ba-pad-small-m.patch",
+      "kind": "feature",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "none",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/vllm-pr61612-flashinfer-async-barrier.patch",
+      "kind": "fix",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "vllm #61612 (open); the regression is from vllm #57214. vllm #61622 (open, for #61621) makes the blocking read wait on an event instead of holding the CUDA context lock, but leaves the shortcut as it is, so without #61612 it does not fix this",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/quant-scale-view-preserve-pages.patch",
+      "kind": "backport",
+      "lane": "correctness-blocker",
+      "status": "unverified",
+      "upstream_reference": "vllm #64141 (open), fixing #63944; runtime change credited to yueyinmochen",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/dflash-context-capacity.patch",
+      "kind": "fix",
+      "lane": "correctness-blocker",
+      "status": "unverified",
+      "upstream_reference": "HyperQwen issue #405",
+      "reason": "Check native positional limits and speculative lookahead before removing."
+    },
+    {
+      "file": "patches/async-mamba-kv-sizing.patch",
+      "kind": "fix",
+      "lane": "correctness-blocker",
+      "status": "unverified",
+      "upstream_reference": "none yet",
+      "reason": "Audit hybrid cache geometry with MRV2 and extensible cache; retain exact state accounting."
+    },
+    {
+      "file": "patches/continuous-stream-usage.patch",
+      "kind": "fix",
+      "lane": "native-overlap-review",
+      "status": "unverified",
+      "upstream_reference": "none yet",
+      "reason": "Verify usage chunks during tool parser buffering and cancellation."
+    },
+    {
+      "file": "patches/offload-mamba-swa-replay-boundaries.patch",
+      "kind": "fix",
+      "lane": "correctness-blocker",
+      "status": "unverified",
+      "upstream_reference": "HyperQwen issue #405",
+      "reason": "Recheck hybrid replay correctness with native async load #65319."
+    },
+    {
+      "file": "patches/vllm-pr64137-logits-stats-no-specialize.patch",
+      "kind": "fix",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "vllm #64137 (merged); the regression is from vllm #61451",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/gdn-multi-prefill-checkpoints.patch",
+      "kind": "feature",
+      "lane": "native-overlap-review",
+      "status": "unverified",
+      "upstream_reference": "syv-ai/HyperQwen #392 and #425 (closed single-checkpoint version)",
+      "reason": "Compare prefix checkpoint export and deep divergent reuse against native implementation."
+    },
+    {
+      "file": "patches/vllm-pr66026-gather-draft-sampled-no-specialize.patch",
+      "kind": "fix",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "vllm #66026 (open)",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/dflash2-fp16-residual-scale.patch",
+      "kind": "fix",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "none yet",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/spec-attn-fp16.patch",
+      "kind": "fix",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "none yet",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "patches/flashinfer-sm75-optin.patch",
+      "kind": "local",
+      "lane": "defer-non-target",
+      "status": "unverified",
+      "upstream_reference": "none (flashinfer issue #3620 raised the floor to sm80)",
+      "reason": "Not a first-pass sm86 priority; do not remove from upstream compatibility without review."
+    },
+    {
+      "file": "patches/flashinfer-sm75-spec-graphs.patch",
+      "kind": "local",
+      "lane": "defer-non-target",
+      "status": "unverified",
+      "upstream_reference": "none",
+      "reason": "Not a first-pass sm86 priority; do not remove from upstream compatibility without review."
+    },
+    {
+      "file": "patches/gdn-sm75-cuda-prefill.patch",
+      "kind": "local",
+      "lane": "defer-non-target",
+      "status": "unverified",
+      "upstream_reference": "none (weicj/vLLM-2080Ti-Definitive 93c9013)",
+      "reason": "Not a first-pass sm86 priority; do not remove from upstream compatibility without review."
+    },
+    {
+      "file": "patches/terminal-request-progress.patch",
+      "kind": "feature",
+      "lane": "port-review",
+      "status": "unverified",
+      "upstream_reference": "none",
+      "reason": "Check against target source and run patch-specific regressions; no equivalence established."
+    },
+    {
+      "file": "kvarn/kvarn-0.33.0.patch",
+      "kind": "feature",
+      "lane": "correctness-blocker",
+      "status": "unverified",
+      "upstream_reference": "none (KVarN is Huawei CSL's, Apache-2.0)",
+      "reason": "Port after base series, then validate recycled pages, prefix reuse and vision."
+    },
+    {
+      "file": "kvarn/kvarn-v2-runner-0.33.0.patch",
+      "kind": "own",
+      "lane": "correctness-blocker",
+      "status": "unverified",
+      "upstream_reference": "none",
+      "reason": "Port after base series, then validate recycled pages, prefix reuse and vision."
+    },
+    {
+      "file": "kvarn/kvarn-recycled-pages-0.33.0.patch",
+      "kind": "own",
+      "lane": "correctness-blocker",
+      "status": "unverified",
+      "upstream_reference": "none",
+      "reason": "Port after base series, then validate recycled pages, prefix reuse and vision."
+    },
+    {
+      "file": "kvarn/kvarn-fp16-dequant-0.33.0.patch",
+      "kind": "own",
+      "lane": "correctness-blocker",
+      "status": "unverified",
+      "upstream_reference": "none",
+      "reason": "Port after base series, then validate recycled pages, prefix reuse and vision."
+    }
+  ]
+}
