@@ -25,3 +25,9 @@ is accepted) and on #989 alone (a framed 40-character value under `maxLength` 40
 
 Drop this directory, its Dockerfile step and its install line when vLLM pins an xgrammar release that carries #989
 and the framing fix.
+
+## GCC 13 source-build compatibility
+
+The pinned xgrammar CMake project sets C++17 globally, while TVM-FFI's binding target requests C++20. A fresh Ubuntu 24.04/CUDA 13 Docker build on the AmpereForge test host (GCC 13.3, CMake 4.5.1) failed at the LTO link step with `-Werror=odr` for `NamedGrammar`, `BatchGrammarMatcher`, and `TokenizerInfo::DeserializeJSON`. All ordinary compilation units had built. libstdc++'s variant implementation differs between language modes; mixing them is the likely cause. See [GCC 13.3 variant source](https://gcc.gnu.org/onlinedocs/gcc-13.3.0/libstdc%2B%2B/api/a00239_source.html).
+
+The installer aligns the pinned source's global C++ standard to 20 before building the wheel, with an exact source guard. It keeps LTO, -Werror, the original source pin, existing tool-grammar checks and vLLM import gate. This is not a warning suppression or a dependency downgrade. The build remains subject to isolated Python build-dependency resolution. Fresh Docker build and grammar checks are required to establish success; GPU throughput must still be measured separately.
