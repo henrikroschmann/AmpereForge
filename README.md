@@ -1,5 +1,8 @@
 # AmpereForge
 
+<!-- Current engine version badge is maintained by scripts/pin-bump.py. -->
+<a href="https://github.com/vllm-project/vllm"><img alt="vLLM 0.33.0" src="https://img.shields.io/badge/vLLM-0.33.0-5C3EE8"></a>
+
 **Local inference for long-running AI agents on a single consumer GPU.**
 
 AmpereForge is an experimental inference appliance built on [HyperQwen](https://github.com/syv-ai/HyperQwen). Its initial hardware target is exactly **one RTX 3090 (24 GiB VRAM)**. The goal is reliable agentic coding with Qwen3.8-27B, at least 175,000 real input tokens inside a 196,608-token context, vision, streaming and tool calling. Longer contexts and faster execution are research goals, not established results.

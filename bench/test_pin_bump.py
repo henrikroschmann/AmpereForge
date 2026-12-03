@@ -76,6 +76,10 @@ class PinTests(unittest.TestCase):
                 self.assertEqual(before == after, dry)
                 if not dry:
                     self.assertIn(f"vllm=={NEW}".encode(), after["docker/requirements.txt"])
+                    self.assertIn(f'alt="vLLM {NEW}"'.encode(), after["README.md"])
+                    self.assertIn(f"badge/vLLM-{NEW}-".encode(), after["README.md"])
+                    self.assertNotIn(f'alt="vLLM {OLD}"'.encode(), after["README.md"])
+                    self.assertNotIn(f"badge/vLLM-{OLD}-".encode(), after["README.md"])
                     self.assertIn(b"flashinfer-cubin==99.0.0", after["docs/install.md"])
                     self.assertTrue(all(before[name] != after[name] for name in FILES))
 
