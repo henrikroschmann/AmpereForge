@@ -8,6 +8,8 @@ on:
       - 'bench/test_agent_context_ladder.py'
       - 'bench/cache_policy_replay.py'
       - 'bench/test_cache_policy_replay.py'
+      - 'bench/memory_fit.py'
+      - 'bench/test_memory_fit.py'
       - '.github/workflows/ampereforge-cpu.yml'
   push:
     branches:
@@ -19,6 +21,8 @@ on:
       - 'bench/test_agent_context_ladder.py'
       - 'bench/cache_policy_replay.py'
       - 'bench/test_cache_policy_replay.py'
+      - 'bench/memory_fit.py'
+      - 'bench/test_memory_fit.py'
       - '.github/workflows/ampereforge-cpu.yml'
   workflow_dispatch:
 
@@ -45,5 +49,7 @@ jobs:
         run: python -m unittest discover -s bench -p test_agent_context_ladder.py -v
       - name: Check offline memory policy
         run: python -m unittest discover -s bench -p test_cache_policy_replay.py -v
+      - name: Check memory fitting arithmetic
+        run: python -m unittest discover -s bench -p test_memory_fit.py -v
       - name: Check migration script syntax
         run: bash -n scripts/check-vllm-migration.sh

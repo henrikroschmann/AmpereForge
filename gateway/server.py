@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 
 from .policy import choose_waiting, output_budget, check_context, parse_metrics, is_idle
 from .telemetry import GpuSampler
+from .capabilities import discover
 from .session_metrics import ResponseObserver, SessionLedger, Usage
 
 
@@ -272,6 +273,11 @@ def create_app(backend, gateway_key, backend_key, *, capacity=4, max_body=8*1024
             return {"metrics": parse_metrics(response.text)}
         except (httpx.HTTPError, ValueError):
             raise HTTPException(503, "engine metrics unavailable") from None
+
+    @app.get("/admin/capabilities")
+    async def capabilities(request: Request):
+        auth(request)
+        return (await discover(app.state.client)).snapshot()
 
     @app.get("/admin/gpu")
     async def gpu(request: Request):
