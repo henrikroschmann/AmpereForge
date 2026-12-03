@@ -36,6 +36,7 @@ def loopback(url):
 
 def token_count(model, messages, timeout):
     response = harness.post("/tokenize", {"model": model, "messages": messages,
+                            "add_generation_prompt": True,
                             "chat_template_kwargs": {"enable_thinking": False}}, timeout=timeout)
     count = response.get("count")
     if type(count) is not int or count < 1:
@@ -53,7 +54,8 @@ def request(model, messages, cap, timeout, rows, phase, limit):
          "chat_template_kwargs": {"enable_thinking": False}}, timeout=timeout))
     stats = result["stats"]
     rows.append({"phase": phase, "preflight_tokens": count, **stats})
-    if stats["prompt_tokens"] + cap > limit or result["finish"] != "stop" or result["calls"]:
+    if (stats["prompt_tokens"] != count or stats["prompt_tokens"] + cap > limit
+            or result["finish"] != "stop" or result["calls"]):
         raise ValueError("invalid generation or context boundary")
     return result["content"]
 

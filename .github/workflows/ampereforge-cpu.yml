@@ -78,7 +78,7 @@ jobs:
         run: python -m unittest discover -s bench -p test_cache_observation.py -v
       - name: Check Forge Context memory and protocol
         run: python -m unittest forge_context.test_context -v
-      - name: Check compaction benchmark syntax
-        run: python -m py_compile bench/context_compaction.py
+      - name: Check compaction experiment with a mock model
+        run: python -m unittest discover -s bench -p test_context_compaction.py -v
       - name: Check migration script syntax
         run: bash -n scripts/check-vllm-migration.sh
