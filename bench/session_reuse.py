@@ -16,6 +16,7 @@ from uuid import uuid4
 
 import harness
 from agent_context_ladder import calibrated_doc, collect
+from offload_evidence import capture, evidence
 
 
 def frames(api, key, session, payload, timeout):
@@ -60,12 +61,20 @@ def local_api(api):
             and not parsed.fragment and parsed.path in ("", "/", "/v1", "/v1/"))
 
 
+def offload_snapshot():
+    try:
+        return capture(harness.samples(timeout=5))
+    except (OSError, ValueError, LookupError):
+        return {}
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--depth", type=int, default=175000)
     p.add_argument("--interference-depth", type=int, default=32000)
     p.add_argument("--gap", type=float, default=10)
     p.add_argument("--repeat", type=int, default=2)
+    p.add_argument("--offload-evidence", action="store_true", help="Record comparable native transfer counter deltas")
     p.add_argument("--timeout", type=int, default=1800)
     p.add_argument("--seed", type=int, default=3090)
     p.add_argument("--tag", required=True)
@@ -100,6 +109,7 @@ def main():
             instruction = f"Return only the exact value of Repository fact {fact_index + 1}."
             text = docs[label] + "\n\n" + instruction if len(history) == 1 else instruction
             history.append({"role": "user", "content": text})
+            before = offload_snapshot() if a.offload_evidence else None
             try:
                 row = run_turn(api, key, f"{run}-{i}-{label}", model, history,
                                target, facts[label][fact_index], a.timeout)
@@ -107,6 +117,8 @@ def main():
                 row = {"passed": False, "error": type(exc).__name__}
                 if hasattr(exc, "code"):
                     row["http_status"] = exc.code
+            if a.offload_evidence:
+                row["offload"] = evidence(before, offload_snapshot())
             row.update(trial=i, phase=phase, session=label, target_input_tokens=target)
             report["rows"].append(row)
             a.output.parent.mkdir(parents=True, exist_ok=True)

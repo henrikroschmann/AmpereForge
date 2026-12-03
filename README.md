@@ -25,6 +25,7 @@ AmpereForge is an experimental inference appliance built on [HyperQwen](https://
 | Session usage ledger and offline cache-policy replay | Prototype; unit tests passed, live engine pending |
 | Read-only engine capability discovery and offline calibrated memory fitting | Experimental; tests added, calibration pending |
 | Physical GPU calibration and unified acceptance runner | Implemented; physical run pending |
+| Native KV-event activity and CPU-tier transfer evidence | Read-only experimental instrumentation; native validation pending |
 | Actual session-cache retention and adaptive memory fitting | Research, not implemented |
 | vLLM 0.34 migration | Patch inventory and exact application check prepared; pin unchanged |
 
@@ -59,6 +60,7 @@ Record the server revision and image digest; the upstream compose may pull a pre
 | [Forge Memory](docs/ampereforge-memory.md) | Observed usage and cost-aware cache-policy experiments |
 | [Forge Engine](docs/ampereforge-engine.md) | Capability discovery and calibrated memory fitting |
 | [GPU acceptance](docs/ampereforge-gpu-acceptance.md) | Single-card smoke/full suite and telemetry capture |
+| [Native cache hooks](docs/ampereforge-cache-hooks.md) | Cache events and host-tier experiment |
 
 ## Design principles
 
