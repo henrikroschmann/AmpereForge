@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 import hashlib
 import hmac
 import json
+import math
 import os
 from pathlib import Path
 import time
@@ -17,6 +18,8 @@ import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, StreamingResponse
 
+from .policy import choose_waiting, output_budget, check_context, parse_metrics, is_idle
+
 
 @dataclass
 class Job:
@@ -26,6 +29,9 @@ class Job:
     ready: asyncio.Event = field(default_factory=asyncio.Event)
     session: str = ""
     body_bytes: int = 0
+    prompt_tokens: int | None = None
+    output_tokens: int | None = None
+    overtakes: int = 0
     queued: float | None = None
     started: float | None = None
     finished: float | None = None
@@ -35,6 +41,8 @@ class Job:
         now = time.monotonic()
         return {"id": self.id, "state": self.state, "session": self.session,
                 "body_bytes": self.body_bytes, "status": self.status,
+                "prompt_tokens": self.prompt_tokens, "output_tokens": self.output_tokens,
+                "overtakes": self.overtakes,
                 "age_s": round((self.finished or now) - self.created, 3),
                 "queue_s": round((self.started or self.finished or now) - self.queued, 3)
                 if self.queued is not None else None}
@@ -42,9 +50,17 @@ class Job:
 
 class Board:
     """All mutations synchronous on a single asyncio event loop."""
-    def __init__(self, capacity=4, history=100):
-        if capacity < 1 or history < 1:
-            raise ValueError("positive limits required")
+    def __init__(self, capacity=4, history=100, *, policy="fifo", window=3,
+                 max_overtakes=1, max_wait=15, session_limit=0):
+        if (capacity < 1 or history < 1 or policy not in ("fifo", "affinity")
+                or window < 1 or max_overtakes < 0 or not math.isfinite(max_wait)
+                or max_wait < 0 or session_limit < 0):
+            raise ValueError("invalid queue configuration")
+        self.policy, self.window = policy, window
+        self.max_overtakes, self.max_wait = max_overtakes, max_wait
+        self.session_limit = session_limit
+        self.last_session = ""
+        self.affinity_dispatches = 0
         self.capacity = capacity
         self.live = {}
         self.waiting = deque()
@@ -53,6 +69,8 @@ class Board:
 
     def reserve(self, session=""):
         if len(self.live) >= self.capacity:
+            return None
+        if session and self.session_limit and sum(j.session == session for j in self.live.values()) >= self.session_limit:
             return None
         job = Job(session=session)
         self.live[job.id] = job
@@ -67,7 +85,16 @@ class Board:
 
     def dispatch(self):
         while self.active is None and self.waiting:
-            job = self.live.get(self.waiting.popleft())
+            candidates = [self.live[ident] for ident in self.waiting]
+            index = choose_waiting(candidates, self.last_session, time.monotonic(),
+                window=self.window if self.policy == "affinity" else 1,
+                max_overtakes=self.max_overtakes, max_wait=self.max_wait)
+            if index:
+                self.affinity_dispatches += 1
+                for older in candidates[:index]:
+                    older.overtakes += 1
+            job = candidates[index]
+            self.waiting.remove(job.id)
             if job is not None and job.state == "queued":
                 self.active = job.id
                 job.state, job.started = "dispatching", time.monotonic()
@@ -81,6 +108,7 @@ class Board:
         self.history.append(job.view())
         if self.active == job.id:
             self.active = None
+            self.last_session = job.session if state == "completed" else ""
         else:
             # Remove cancelled IDs immediately: a long active job must not allow
             # an unbounded stale-ID queue as clients repeatedly cancel.
@@ -94,11 +122,16 @@ class Board:
         job = self.live.get(ident)
         if job is None or job.state != "queued":
             return False
-        self.finish(job, "cancelled")
+        # Keep the capacity reservation until the handler drops its request body.
+        self.waiting.remove(job.id)
+        job.state = "cancelled"
+        job.ready.set()
         return True
 
     def snapshot(self):
         return {"capacity": self.capacity, "active": self.active,
+                "policy": self.policy, "affinity_dispatches": self.affinity_dispatches,
+                "live_body_bytes": sum(j.body_bytes for j in self.live.values()),
                 "jobs": [job.view() for job in self.live.values()] + list(reversed(self.history))}
 
 
@@ -154,15 +187,21 @@ class RelayResponse(StreamingResponse):
 
 
 def create_app(backend, gateway_key, backend_key, *, capacity=4, max_body=8*1024*1024,
-               queue_timeout=300, transport=None):
+               queue_timeout=300, transport=None, policy="fifo", affinity_window=3,
+               max_overtakes=1, affinity_max_wait=15, session_limit=0,
+               preflight=False, max_context=196608, lookahead=8,
+               idle_timeout=0):
     parsed = urlsplit(backend)
     if (parsed.scheme != "http" or parsed.hostname not in ("127.0.0.1", "::1")
             or parsed.path not in ("", "/") or parsed.query or parsed.fragment
             or parsed.username or parsed.password):
         raise ValueError("backend must be a loopback HTTP origin")
-    if not gateway_key or not backend_key or max_body < 1 or queue_timeout <= 0:
-        raise ValueError("keys and positive limits required")
-    board = Board(capacity)
+    if (not gateway_key or not backend_key or max_body < 1 or not math.isfinite(queue_timeout)
+            or queue_timeout <= 0 or max_context < 1 or lookahead < 0
+            or not math.isfinite(idle_timeout) or idle_timeout < 0):
+        raise ValueError("keys and valid limits required")
+    board = Board(capacity, policy=policy, window=affinity_window,
+                  max_overtakes=max_overtakes, max_wait=affinity_max_wait, session_limit=session_limit)
 
     @asynccontextmanager
     async def lifespan(app):
@@ -214,25 +253,7 @@ def create_app(backend, gateway_key, backend_key, *, capacity=4, max_body=8*1024
         try:
             response = await app.state.client.get("/metrics", timeout=3)
             response.raise_for_status()
-            # No labels or raw metrics are exposed to the board.
-            names = ("vllm:num_requests_running", "vllm:num_requests_waiting",
-                     "vllm:kv_cache_usage_perc", "vllm:num_preemptions_total",
-                     "vllm:prefix_cache_queries", "vllm:prefix_cache_hits",
-                     "vllm:prefix_cache_queries_total", "vllm:prefix_cache_hits_total")
-            values = {}
-            for line in response.text.splitlines():
-                if line.startswith("#") or not line.strip():
-                    continue
-                name = line.split("{", 1)[0].split()[0]
-                if name in names:
-                    try:
-                        # vLLM exposes one engine here. Sum matching samples.
-                        value = float(line.rsplit("}", 1)[-1].split()[0] if "}" in line else line.split()[1])
-                    except (IndexError, ValueError):
-                        continue
-                    if value == value and abs(value) != float("inf"):
-                        values[name] = values.get(name, 0) + value
-            return {"metrics": {name: values.get(name) for name in names}}
+            return {"metrics": parse_metrics(response.text)}
         except (httpx.HTTPError, ValueError):
             raise HTTPException(503, "engine metrics unavailable") from None
 
@@ -269,7 +290,7 @@ def create_app(backend, gateway_key, backend_key, *, capacity=4, max_body=8*1024
                     if len(raw) + len(chunk) > max_body:
                         raise HTTPException(413, "request too large")
                     raw.extend(chunk)
-            job.body_bytes = len(raw)
+                    job.body_bytes = len(raw)
             try:
                 data = json.loads(raw)
             except (ValueError, RecursionError):
@@ -277,6 +298,11 @@ def create_app(backend, gateway_key, backend_key, *, capacity=4, max_body=8*1024
             validate_chat(data)
             # Send original JSON bytes, never rewrite or silently truncate context.
             streaming = data.get("stream") is True
+            if preflight:
+                try:
+                    job.output_tokens = output_budget(data)
+                except ValueError as exc:
+                    raise HTTPException(400, str(exc)) from None
             del data
             board.enqueue(job)
             ready_task = asyncio.create_task(job.ready.wait())
@@ -293,6 +319,18 @@ def create_app(backend, gateway_key, backend_key, *, capacity=4, max_body=8*1024
                 check = await client.get("/health", timeout=3)
                 if check.status_code != 200:
                     raise HTTPException(503, "engine unavailable")
+                if idle_timeout:
+                    await wait_idle(client, request, idle_timeout)
+                if preflight:
+                    job.state = "preflight"
+                    preflight_task = asyncio.create_task(render_count(client, bytes(raw), job.output_tokens,
+                                                                      max_context, lookahead))
+                    try:
+                        job.prompt_tokens = await connected_wait(request, preflight_task, 60)
+                    finally:
+                        if not preflight_task.done():
+                            preflight_task.cancel()
+                            await asyncio.gather(preflight_task, return_exceptions=True)
                 outgoing = client.build_request("POST", "/v1/chat/completions", content=bytes(raw),
                                                 headers={"Content-Type": "application/json"})
                 del raw
@@ -365,9 +403,64 @@ def create_app(backend, gateway_key, backend_key, *, capacity=4, max_body=8*1024
     return app
 
 
+async def wait_idle(client, request, timeout):
+    """Opt-in drain guard: require two consecutive zero samples, not free VRAM."""
+    deadline = time.monotonic() + timeout
+    zeros = 0
+    while time.monotonic() < deadline:
+        if await request.is_disconnected():
+            raise HTTPException(499, "client disconnected")
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            break
+        try:
+            response = await client.get("/metrics", timeout=min(remaining, 3))
+            response.raise_for_status()
+            zeros = zeros + 1 if is_idle(parse_metrics(response.text)) else 0
+            if zeros >= 2:
+                return
+        except httpx.HTTPError:
+            zeros = 0
+        await asyncio.sleep(min(0.25, max(0, deadline - time.monotonic())))
+    raise HTTPException(503, "engine drain not confirmed", headers={"Retry-After": "5"})
+
+
+async def render_count(client, raw, output, context, lookahead):
+    """Opt-in exact-template preflight. Bound the returned serialized features."""
+    try:
+        async with client.stream("POST", "/v1/chat/completions/render", content=raw,
+                                 headers={"Content-Type": "application/json"}, timeout=60) as response:
+            if response.status_code in (400, 413, 422):
+                raise HTTPException(400, "renderer rejected request")
+            if response.status_code != 200:
+                raise HTTPException(503, "renderer unavailable; check enable-scale-out")
+            body = bytearray()
+            async for chunk in response.aiter_bytes(chunk_size=65536):
+                if len(body) + len(chunk) > 32*1024*1024:
+                    raise HTTPException(413, "rendered features exceed preflight limit")
+                body.extend(chunk)
+        try:
+            return check_context(json.loads(body), output, context, lookahead)
+        except OverflowError as exc:
+            raise HTTPException(400, str(exc)) from None
+        except (ValueError, RecursionError):
+            raise HTTPException(503, "invalid renderer response") from None
+    except httpx.HTTPError:
+        raise HTTPException(503, "renderer unavailable") from None
+
+
 def from_env():
     return create_app(os.getenv("AMPERE_BACKEND", "http://127.0.0.1:18020"),
                       os.environ["AMPERE_GATEWAY_KEY"], os.environ["VLLM_API_KEY"],
                       capacity=int(os.getenv("AMPERE_CAPACITY", "4")),
                       max_body=int(os.getenv("AMPERE_MAX_BODY", str(8*1024*1024))),
-                      queue_timeout=float(os.getenv("AMPERE_QUEUE_TIMEOUT", "300")))
+                      queue_timeout=float(os.getenv("AMPERE_QUEUE_TIMEOUT", "300")),
+                      policy=os.getenv("AMPERE_POLICY", "fifo"),
+                      affinity_window=int(os.getenv("AMPERE_AFFINITY_WINDOW", "3")),
+                      max_overtakes=int(os.getenv("AMPERE_MAX_OVERTAKES", "1")),
+                      affinity_max_wait=float(os.getenv("AMPERE_AFFINITY_MAX_WAIT", "15")),
+                      session_limit=int(os.getenv("AMPERE_SESSION_LIMIT", "0")),
+                      preflight=os.getenv("AMPERE_PREFLIGHT", "0") == "1",
+                      max_context=int(os.getenv("AMPERE_MAX_CONTEXT", "196608")),
+                      lookahead=int(os.getenv("AMPERE_LOOKAHEAD", "8")),
+                      idle_timeout=float(os.getenv("AMPERE_IDLE_TIMEOUT", "0")))

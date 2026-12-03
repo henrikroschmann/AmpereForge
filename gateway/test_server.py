@@ -1,7 +1,7 @@
 import asyncio
 import unittest
 import httpx
-from server import Board, create_app
+from gateway.server import Board, create_app
 
 
 class BoardTest(unittest.IsolatedAsyncioTestCase):
@@ -15,6 +15,8 @@ class BoardTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(board.cancel(b.id))
         self.assertFalse(board.cancel(a.id))
         self.assertTrue(b.ready.is_set())
+        self.assertIsNone(board.reserve())  # cancelled body still held by handler
+        board.finish(b, 'cancelled', 409)
         board.finish(a, 'completed', 200)
         self.assertEqual(board.active, c.id)
         board.finish(c, 'completed', 200)
