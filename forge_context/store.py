@@ -99,7 +99,8 @@ class Store:
             raise KeyError("unknown session")
         return {"objective": row[0], "constraints": json.loads(row[1])}
 
-    def archive(self, session, text):
+    def _archive_locked(self, session, text):
+        """Caller owns the write transaction; evidence and ledger commit together."""
         self.task(session)
         if not isinstance(text, str):
             raise ValueError("text evidence only")
@@ -107,13 +108,17 @@ class Store:
         if not data or len(data) > MAX_EVIDENCE_BYTES:
             raise ValueError("invalid evidence size")
         ref = hashlib.sha256(data).hexdigest()
+        if not self.db.execute("SELECT 1 FROM evidence WHERE session=? AND ref=?", (session, ref)).fetchone():
+            total = self.db.execute("SELECT COALESCE(SUM(length(body)),0) FROM evidence WHERE session=?", (session,)).fetchone()[0]
+            if total + len(data) > self.quota:
+                raise ValueError("evidence quota exceeded")
+            self.db.execute("INSERT INTO evidence VALUES(?,?,?)", (session, ref, data))
+        return ref
+
+    def archive(self, session, text):
         self.db.execute("BEGIN IMMEDIATE")
         try:
-            if not self.db.execute("SELECT 1 FROM evidence WHERE session=? AND ref=?", (session, ref)).fetchone():
-                total = self.db.execute("SELECT COALESCE(SUM(length(body)),0) FROM evidence WHERE session=?", (session,)).fetchone()[0]
-                if total + len(data) > self.quota:
-                    raise ValueError("evidence quota exceeded")
-                self.db.execute("INSERT INTO evidence VALUES(?,?,?)", (session, ref, data))
+            ref = self._archive_locked(session, text)
             self.db.execute("COMMIT")
         except BaseException:
             self.db.execute("ROLLBACK")
@@ -129,14 +134,17 @@ class Store:
             raise ValueError("invalid ref")
         if type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 16384:
             raise ValueError("invalid retrieval bounds")
+        text = self._read_text(session, ref)
+        return {"ref": ref, "offset_chars": offset, "text": text[offset:offset+limit],
+                "total_chars": len(text)}
+
+    def _read_text(self, session, ref):
         row = self.db.execute("SELECT body FROM evidence WHERE session=? AND ref=?", (session, ref)).fetchone()
         if row is None:
             raise KeyError("unknown evidence")
         if hashlib.sha256(row[0]).hexdigest() != ref:
             raise ValueError("evidence integrity failed")
-        text = row[0].decode("utf-8")
-        return {"ref": ref, "offset_chars": offset, "text": text[offset:offset+limit],
-                "total_chars": len(text)}
+        return row[0].decode("utf-8")
 
     def latest(self, session):
         self.task(session)

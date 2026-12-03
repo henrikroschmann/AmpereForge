@@ -50,3 +50,38 @@ This is a narrow synthetic structured-observation workload. Record mode does not
 Compare both policies at the same thresholds using the commands above, or select `--policies summary record` explicitly. `--keep-recent 0` selects record-only projection, while 1 retains the last complete observation where it fits. The report now includes compaction wall time, compaction LLM calls, tokenizer calls and tokenizer wall time. Every unchanged prospective token count is passed to the generation validation rather than tokenizing the same prompt again; actual server usage still must match. Summary and record candidates are checked before checkpoint commit. Stable earlier record bytes may improve prefix reuse, but exact token reuse depends on template, engine, eviction and cache residency. Rewriting the first newly compacted turn still invalidates later prefix blocks.
 
 Future: incremental extraction of structured events from tool metadata at observation time; bounded search; delta summaries for only ambiguous reasoning; an adaptive benefit model based on observed prefill/decode/cache costs. With one GPU, proactive summarization is only useful if it can exploit actual idle periods (for example during long tool execution); it is not free parallel GPU work. A separate small CPU summarizer is a separate quality/latency experiment, not the default.
+
+
+## Real tool-event integration contract (experimental)
+
+The Python harness can explicitly record complete OpenAI-shaped function call/result exchanges, user messages, and decisions. No tool is executed by Forge Context. The ledger archives canonical JSON, maintains a transactional sequence, and indexes original evidence in SQLite FTS5. The search interface accepts bounded literal lexical terms and returns exact evidence references and character-offset excerpts. This is lexical search, not vector search. Only ledger events are indexed; older legacy Store archives are not backfilled.
+
+```python
+from forge_context.store import Store
+from forge_context.ledger import Ledger
+
+with Store("/private/new-session-store", create=True) as store:
+    store.new_session("coding", "Fix the failing tests", ["Preserve public API"])
+    ledger = Ledger(store)
+    ledger.append("coding", 0, "dialogue", [
+        {"role": "user", "content": "Investigate the failing test."}
+    ])
+    ledger.append("coding", 1, "tool_exchange", [
+        {"role": "assistant", "content": None, "tool_calls": [
+            {"id": "call-1", "type": "function", "function": {
+                "name": "read_file", "arguments": '{"path":"tests/test_api.py"}'
+            }}
+        ]},
+        {"role": "tool", "tool_call_id": "call-1", "content": "Test body..."}
+    ], note="Read API test; original result archived.")
+    snapshot = ledger.snapshot("coding", "You are a coding agent.")
+    hits = ledger.search("coding", "API test", limit=3)
+    # Pass your actual renderer/token counter as count_tokens below, including
+    # the same tool definitions and chat template used for generation.
+```
+
+When the working budget is exceeded, call ledger.compact(session, system, snapshot.head, snapshot.version, count_tokens, target_input=40000, output_reserve=8192, max_context=196608, keep_recent=2, pending=[...]). After a committed result, obtain a fresh snapshot and revalidate actual usage before generation. The function measures prospective input including pending messages, does not truncate, and refuses to commit if the smaller prompt cannot meet both target and hard budgets. A concurrent append or compaction invalidates the plan. Callers must also handle ordinary snapshot staleness when sending requests.
+
+Only explicitly annotated pure assistant tool-call exchanges are eligible for projection. Every tool call must have exactly one corresponding result; groups are atomic. Older records become small immutable evidence-reference messages. Unannotated calls, nonempty assistant text, extra assistant fields (including reasoning), user messages, decisions and recent event groups remain verbatim. Notes are supplied by the trusted harness and are not independently validated facts. Projection changes semantic context and cannot guarantee identical model behavior. No automatic summary fallback is executed: a needs_selective_summary_or_retrieval result leaves the cursor unchanged and asks the harness to decide. Stable record bytes do not guarantee KV reuse. Current snapshots rebuild all events, and exact tokenization remains a measured cost; optimize that only after profiling.
+
+The same private SQLite store constraints apply. Raw tool arguments, results, user text, reasoning if supplied, and search index contents persist unencrypted. Do not expose this to untrusted clients or archive credentials. FTS5 duplicates indexed text, so the existing logical evidence quota is not a physical disk quota. At most 2048 events per session; the ledger does not yet support pruning, secure deletion, or global capacity limits. Only use in explicitly enabled trusted local harnesses. No OpenCode plugin, remote API, or automatic gateway rewriting is enabled. No GPU or actual coding-quality result is claimed.

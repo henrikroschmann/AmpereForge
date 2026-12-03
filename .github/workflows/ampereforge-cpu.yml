@@ -77,7 +77,7 @@ jobs:
       - name: Check cache activity and offload evidence
         run: python -m unittest discover -s bench -p test_cache_observation.py -v
       - name: Check Forge Context memory and protocol
-        run: python -m unittest forge_context.test_context -v
+        run: python -m unittest discover -s forge_context -p 'test_*.py' -v
       - name: Check compaction experiment with a mock model
         run: python -m unittest discover -s bench -p test_context_compaction.py -v
       - name: Check migration script syntax
