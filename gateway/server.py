@@ -20,6 +20,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 
 from .policy import choose_waiting, output_budget, check_context, parse_metrics, is_idle
 from .telemetry import GpuSampler
+from .session_metrics import ResponseObserver, SessionLedger, Usage
 
 
 @dataclass
@@ -33,6 +34,8 @@ class Job:
     prompt_tokens: int | None = None
     output_tokens: int | None = None
     overtakes: int = 0
+    usage: Usage | None = None
+    telemetry_incomplete: bool = False
     queued: float | None = None
     started: float | None = None
     finished: float | None = None
@@ -44,6 +47,10 @@ class Job:
                 "body_bytes": self.body_bytes, "status": self.status,
                 "prompt_tokens": self.prompt_tokens, "output_tokens": self.output_tokens,
                 "overtakes": self.overtakes,
+                "actual_prompt_tokens": self.usage.prompt if self.usage else None,
+                "completion_tokens": self.usage.completion if self.usage else None,
+                "cached_tokens": self.usage.cached if self.usage else None,
+                "telemetry_incomplete": self.telemetry_incomplete,
                 "age_s": round((self.finished or now) - self.created, 3),
                 "queue_s": round((self.started or self.finished or now) - self.queued, 3)
                 if self.queued is not None else None}
@@ -66,6 +73,7 @@ class Board:
         self.live = {}
         self.waiting = deque()
         self.history = deque(maxlen=history)
+        self.sessions = SessionLedger()
         self.active = None
 
     def reserve(self, session=""):
@@ -107,6 +115,7 @@ class Board:
         job.state, job.status, job.finished = state, status, time.monotonic()
         job.ready.set()
         self.history.append(job.view())
+        self.sessions.record(job.session, job.usage, state == "completed")
         if self.active == job.id:
             self.active = None
             self.last_session = job.session if state == "completed" else ""
@@ -230,6 +239,11 @@ def create_app(backend, gateway_key, backend_key, *, capacity=4, max_body=8*1024
     async def queue(request: Request):
         auth(request)
         return board.snapshot()
+
+    @app.get("/admin/sessions")
+    async def sessions(request: Request):
+        auth(request)
+        return board.sessions.snapshot()
 
     @app.delete("/admin/queue/{ident}")
     async def cancel(ident: str, request: Request):
@@ -362,16 +376,14 @@ def create_app(backend, gateway_key, backend_key, *, capacity=4, max_body=8*1024
             async def relay():
                 nonlocal state
                 # Board completion means transport completed, not model correctness.
-                tail = b""
-                done = False
+                observer = ResponseObserver(streaming)
                 try:
                     async for chunk in upstream.aiter_bytes():
-                        if streaming:
-                            data = tail + chunk
-                            done |= b"data: [DONE]\n" in data or b"data: [DONE]\r\n" in data
-                            tail = data[-32:]
+                        observer.feed(chunk)
                         yield chunk
-                    state = "completed" if status < 400 and (not streaming or done) else "failed"
+                    job.usage = observer.finish()
+                    job.telemetry_incomplete = observer.incomplete
+                    state = "completed" if status < 400 and not observer.error and (not streaming or observer.done) else "failed"
                 except httpx.HTTPError:
                     state = "failed"
                     raise
