@@ -22,6 +22,7 @@ AmpereForge is an experimental inference appliance built on [HyperQwen](https://
 | Optional gateway + queue board | Prototype; four CPU/mock tests passed locally |
 | FP16 KV dequant and embedding offload | Separate experimental profiles |
 | Session-affinity scheduling, strict token budget, drain guard and GPU telemetry | Opt-in prototypes; pure unit tests passed, integration/GPU pending |
+| Session usage ledger and offline cache-policy replay | Prototype; unit tests passed, live engine pending |
 | Actual session-cache retention and adaptive memory fitting | Research, not implemented |
 | vLLM 0.34 migration | Patch inventory and exact application check prepared; pin unchanged |
 
@@ -53,6 +54,7 @@ Record the server revision and image digest; the upstream compose may pull a pre
 | [Gateway guide](docs/ampereforge-gateway.md) | Optional request board and admission policies |
 | [vLLM migration audit](docs/vllm-034-migration.md) | Ordered patch audit and migration gates |
 | [Session reuse](docs/ampereforge-session-reuse.md) | Measure warm return and interference on the physical card |
+| [Forge Memory](docs/ampereforge-memory.md) | Observed usage and cost-aware cache-policy experiments |
 
 ## Design principles
 

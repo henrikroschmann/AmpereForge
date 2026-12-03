@@ -68,3 +68,7 @@ Drain guard requires two consecutive zero samples of native running and waiting 
 GPU telemetry uses a fixed nvidia-smi query without shell interpolation, with single-flight sampling and a two-second timeout. Unknown or unsupported values are null. It is read-only and not used to make allocation decisions.
 
 Run gateway unit and integration tests from repo root before real GPU acceptance. The agent ladder currently uses direct backend /tokenize and /metrics endpoints; do not point that unmodified harness at the gateway expecting those routes to work.
+
+## Session usage accounting
+
+The gateway now exposes authenticated `/admin/sessions` and displays observed backend usage on the board. Request final stream usage with `stream_options.include_usage=true`; missing cache counts remain unknown. Up to 128 session metadata entries are retained in memory, not prompts, responses or KV tensors. Error SSE frames are not counted as completed even if followed by DONE. See [Forge Memory](ampereforge-memory.md) for parsing limits, privacy boundaries and the offline cache-policy experiment. The latest observer/ledger and replay tests passed locally; the updated ASGI integration suite and live engine tests remain pending.
