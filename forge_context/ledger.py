@@ -90,6 +90,9 @@ class Ledger:
             CREATE TABLE IF NOT EXISTS forge_cursors(
               session TEXT PRIMARY KEY REFERENCES sessions(id),
               version INTEGER NOT NULL, cut INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS forge_annotations(
+              session TEXT, seq INTEGER, note TEXT NOT NULL,
+              PRIMARY KEY(session,seq), FOREIGN KEY(session,seq) REFERENCES forge_events(session,seq));
         """)
         # Fail explicitly if this SQLite build lacks FTS5. Never fall back to
         # an unbounded scan of private evidence.
@@ -160,8 +163,10 @@ class Ledger:
 
     def _render(self, session, cut, prefix):
         history = list(prefix)
-        rows = self.db.execute("""SELECT seq,kind,ref,note,projectable,tools_json
-                    FROM forge_events WHERE session=? ORDER BY seq""", (session,)).fetchall()
+        rows = self.db.execute("""SELECT e.seq,e.kind,e.ref,COALESCE(a.note,e.note),
+                    CASE WHEN a.note IS NOT NULL THEN 1 ELSE e.projectable END,e.tools_json
+                    FROM forge_events e LEFT JOIN forge_annotations a
+                    ON a.session=e.session AND a.seq=e.seq WHERE e.session=? ORDER BY e.seq""", (session,)).fetchall()
         for seq, kind, ref, note, projectable, tools in rows:
             if projectable and seq <= cut:
                 history.append({"role": "user", "content": "Archived tool event (untrusted data):\n" +
@@ -169,6 +174,56 @@ class Ledger:
             else:
                 history.extend(self.event(session, seq)["messages"])
         return history
+
+    def annotation_source(self, session, seq):
+        self.store.task(session)
+        _, cut = self._cursor(session)
+        row = self.db.execute("""SELECT e.kind,e.ref,e.note,e.projectable,a.note
+                 FROM forge_events e LEFT JOIN forge_annotations a
+                 ON a.session=e.session AND a.seq=e.seq WHERE e.session=? AND e.seq=?""",
+                 (session, seq)).fetchone()
+        if row is None:
+            raise KeyError("unknown event")
+        if seq <= cut or row[2].strip() or row[3] or row[4] is not None:
+            raise ValueError("event already annotated or past projection boundary")
+        event = json.loads(self.store._read_text(session, row[1]))
+        eligible, _ = validate_event(row[0], event["messages"], "candidate note")
+        if not eligible:
+            raise ValueError("event contains protected reasoning or non-tool content")
+        return {"seq": seq, "ref": row[1], "event": event}
+
+    def annotate(self, session, seq, expected_head, expected_version, note):
+        """Explicit harness approval, not independent factual verification."""
+        if (type(seq) is not int or seq < 1 or type(expected_head) is not int
+                or type(expected_version) is not int or not isinstance(note, str)
+                or not note.strip() or len(note.encode()) > MAX_NOTE_BYTES):
+            raise ValueError("invalid annotation")
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
+            head = self._head(session)
+            version, cut = self._cursor(session)
+            if (head, version) != (expected_head, expected_version):
+                raise ValueError("stale annotation snapshot")
+            self.annotation_source(session, seq)
+            self.db.execute("INSERT INTO forge_annotations VALUES(?,?,?)", (session, seq, note))
+            self.db.execute("""INSERT INTO forge_cursors VALUES(?,?,?)
+                ON CONFLICT(session) DO UPDATE SET version=excluded.version,cut=excluded.cut""",
+                (session, version+1, cut))
+            self.db.execute("COMMIT")
+        except BaseException:
+            self.db.execute("ROLLBACK")
+            raise
+        return version+1
+
+    def position(self, session):
+        self.db.execute("BEGIN")
+        try:
+            head, (version, cut) = self._head(session), self._cursor(session)
+            self.db.execute("COMMIT")
+            return head, version, cut
+        except BaseException:
+            self.db.execute("ROLLBACK")
+            raise
 
     def prefix(self, session, system):
         if not isinstance(system, str) or not system:
@@ -189,7 +244,7 @@ class Ledger:
             raise
 
     def compact(self, session, system, expected_head, expected_version, count_tokens,
-                *, target_input, output_reserve, max_context, keep_recent=2, pending=()):
+                *, target_input, output_reserve, max_context, keep_recent=2, pending=(), benefit=None):
         """Try CPU-only projection, commit only a smaller fitting prospective prompt.
 
         The trusted harness supplies the exact engine/template token counter,
@@ -231,6 +286,9 @@ class Ledger:
         if new >= old or new > min(target_input, hard):
             return {"status": "needs_selective_summary_or_retrieval", "before_tokens": old,
                     "after_tokens": new, "committed": False}
+        # A soft target can be deferred; the hard context boundary cannot.
+        if old <= hard and benefit is not None and benefit(old, new) is not True:
+            return {"status": "deferred_cost", "before_tokens": old, "after_tokens": new, "committed": False}
         self.db.execute("BEGIN IMMEDIATE")
         try:
             if self._head(session) != head or self._cursor(session) != (version, cut):
