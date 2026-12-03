@@ -14,7 +14,7 @@ Source: [KVarN tuning](../kvarn/README.md), [single-user launcher](../single-use
 
 Use a dedicated checkout and model/cache storage. Stop existing model serving on the intended GPU. The default upstream compose pulls an upstream image, not a local fork build. For an exact baseline, use an immutable upstream image corresponding to the baseline if available, or build locally from the pinned checkout (`docker compose build`). Record the image ID and code SHA; do not infer server revision from the client checkout.
 
-On a mixed GPU machine, inspect `nvidia-smi -L` and append `GPU_COUNT=all` and `CUDA_VISIBLE_DEVICES=GPU-...` with the actual RTX 3090 UUID to the dedicated .env, before starting. Check the container/engine sees the correct card, including launcher-specific device detection. Do not mix a running 4060 Ti workload into system power/VRAM measurements. Do not commit .env or publish model requests.
+The target test rig has exactly one RTX 3090. Verify with `nvidia-smi -L` and ensure only the inference service uses it. Set `GPU_COUNT=1` (already in the profiles). Do not commit .env or publish model requests.
 
 For each arm in a separate server session, preserving the same power limit, model revision, flags and seed:
 
