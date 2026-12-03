@@ -5,6 +5,7 @@ import unittest
 
 from forge_context.store import Store, validate_state
 from forge_context.protocol import replacement, retrieve
+from forge_context.projection import Acknowledged, prepare
 
 
 def state(ref):
@@ -77,6 +78,25 @@ class ContextTest(unittest.TestCase):
         with Store(self.path) as reopened:
             self.assertEqual(reopened.latest("a"), (1, state(ref)))
             self.assertEqual(reopened.read("a", ref)["text"], "source")
+
+    def test_projection_stable_prefix_and_recent_turn(self):
+        prefix = [{"role": "system", "content": "task"}]
+        ledger = [Acknowledged(str(i), "actual-"+str(i), self.store.archive("a", "log"+str(i)))
+                  for i in range(1, 4)]
+        pairs = [[{"role": "user", "content": "log"+str(i)},
+                  {"role": "assistant", "content": "actual-"+str(i)}] for i in range(1, 4)]
+        state1, history1, tail1 = prepare(prefix, ledger[:2], pairs[:2], keep_recent=1)
+        state2, history2, tail2 = prepare(prefix, ledger, tail1+pairs[2:], keep_recent=1)
+        self.assertEqual(history1[:2], history2[:2])
+        self.assertEqual(history2[-2:], pairs[2])
+        self.assertEqual(tail2, pairs[2:])
+        self.assertEqual(len(state1["facts"]), 1)
+        self.assertEqual(len(state2["facts"]), 2)
+        self.store.checkpoint("a", 0, state1)
+        self.store.checkpoint("a", 1, state2)
+        self.assertEqual(self.store.latest("a")[0], 2)
+        with self.assertRaises(ValueError):
+            prepare(prefix, ledger, tail2, keep_recent=1)
 
     def test_schema_rejects_task_override(self):
         ref = self.store.archive("a", "source")

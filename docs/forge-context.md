@@ -34,3 +34,19 @@ Acceptance: all facts correct, at least one actual compaction in each compact ar
 - Semantic state space experiments: compare single-action checkpoints only after moderate thresholds pass. Do not equate syntactic state validity with correct reasoning.
 
 No physical GPU or external benchmark results are asserted. Existing vLLM pin and README badge contract remain unchanged.
+
+
+## Faster compaction: record projection versus summarization
+
+Recent directions: [ReCAP](https://arxiv.org/abs/2609.40118) reports approximately 95% lower estimated compaction/cold-restoration latency compared with Codex summarization on two tested models; [CompactionBench](https://www.preprints.org/manuscript/202611.0780) identifies synchronous summary generation and cache discontinuity as costs; [You Don't Need Long Context, You Need the Record](https://arxiv.org/abs/2611.39334) studies lighter compaction with original records. These are external findings, not measurements on our 3090.
+
+The experiment now runs the same full-history control plus two policies for each requested threshold by default:
+
+- summary: rolling model-generated structured checkpoint, with all summary generation cost counted.
+- record: deterministic projection of actual model acknowledgements and exact evidence references; retain one recent complete turn by default, or fall back to zero recent turns if the measured budget cannot fit. Older projected messages are immutable and append-only. A checkpoint is committed only after the prospective prompt fits. No extra generation request for compaction. The model still does the observation and final-answer inference.
+
+This is a narrow synthetic structured-observation workload. Record mode does not infer a fact from an arbitrary tool output or magically summarize reasoning; it preserves already produced acknowledgements. The benchmark checks immediate acknowledgements against ground truth for both arms, but record mode stores the actual output, not the expected answer. A real coding integration needs structured action results, file/diff/error identifiers, tool-call/result boundaries, searchable evidence and explicit decisions. Do not treat this synthetic case as general lossless semantic compaction.
+
+Compare both policies at the same thresholds using the commands above, or select `--policies summary record` explicitly. `--keep-recent 0` selects record-only projection, while 1 retains the last complete observation where it fits. The report now includes compaction wall time, compaction LLM calls, tokenizer calls and tokenizer wall time. Every unchanged prospective token count is passed to the generation validation rather than tokenizing the same prompt again; actual server usage still must match. Summary and record candidates are checked before checkpoint commit. Stable earlier record bytes may improve prefix reuse, but exact token reuse depends on template, engine, eviction and cache residency. Rewriting the first newly compacted turn still invalidates later prefix blocks.
+
+Future: incremental extraction of structured events from tool metadata at observation time; bounded search; delta summaries for only ambiguous reasoning; an adaptive benefit model based on observed prefill/decode/cache costs. With one GPU, proactive summarization is only useful if it can exploit actual idle periods (for example during long tool execution); it is not free parallel GPU work. A separate small CPU summarizer is a separate quality/latency experiment, not the default.

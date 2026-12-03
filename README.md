@@ -30,7 +30,7 @@ AmpereForge is an experimental inference appliance built on [HyperQwen](https://
 | Read-only engine capability discovery and offline calibrated memory fitting | Experimental; tests added, calibration pending |
 | Physical GPU calibration and unified acceptance runner | Implemented; physical run pending |
 | Native KV-event activity and CPU-tier transfer evidence | Read-only experimental instrumentation; native validation pending |
-| Forge Context semantic memory | Experimental library and synthetic comparison; GPU validation pending |
+| Forge Context semantic memory | Experimental library, summary and zero-extra-generation record projection; GPU validation pending |
 | Actual session-cache retention and adaptive memory fitting | Research, not implemented |
 | vLLM 0.34 migration | Patch inventory and exact application check prepared; pin unchanged |
 

@@ -23,8 +23,10 @@ class FakeModel:
     def __init__(self, broken=False):
         self.broken = broken
 
-    def request(self, model, messages, cap, timeout, rows, phase, limit):
+    def request(self, model, messages, cap, timeout, rows, phase, limit, *, preflight_count=None):
         n = fake_count(model, messages, timeout)
+        if preflight_count is not None and preflight_count != n:
+            raise AssertionError('preflight parity')
         if n + cap > limit:
             raise ValueError("context budget exceeded")
         rows.append({"phase": phase, "prompt_tokens": n,
@@ -52,13 +54,13 @@ class FakeModel:
 
 
 class ExperimentTest(unittest.TestCase):
-    def run_fake(self, threshold, broken=False):
+    def run_fake(self, threshold, broken=False, policy='summary'):
         fixtures = [("incident-" + x, "filler " * 1000) for x in ("a", "b", "c", "d")]
         with tempfile.TemporaryDirectory() as temp:
             with Store(Path(temp) / "store", create=True) as store:
                 fake = FakeModel(broken)
                 with patch.object(experiment, "token_count", fake_count), patch.object(experiment, "request", fake.request):
-                    report = experiment.run_arm("mock", fixtures, threshold, 100000, 10, store, "test", "nonce")
+                    report = experiment.run_arm("mock", fixtures, threshold, 100000, 10, store, "test", "nonce", policy=policy)
                 version, _ = store.latest("test")
                 return report, version
 
@@ -85,6 +87,16 @@ class ExperimentTest(unittest.TestCase):
         self.assertFalse(report["passed"])
         self.assertEqual(version, 0)
         self.assertEqual(report["error"], "threshold_not_exercised")
+
+    def test_record_projection_avoids_summary_generation(self):
+        compact, version = self.run_fake(16000, broken=True, policy="record")
+        self.assertTrue(compact["passed"], compact)
+        self.assertGreater(version, 0)
+        self.assertEqual(compact["correct_incidents"], 4)
+        self.assertEqual(compact["compaction_llm_calls"], 0)
+        self.assertNotIn("compaction", [r["phase"] for r in compact["rows"]])
+        self.assertEqual(len(compact["rows"]), 5)
+        self.assertGreaterEqual(compact["tokenizer_calls"], len(compact["rows"]))
 
     def test_endpoint_guard(self):
         self.assertTrue(experiment.loopback("http://127.0.0.1:18020"))
